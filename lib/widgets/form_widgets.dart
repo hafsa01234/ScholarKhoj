@@ -7,7 +7,7 @@ void showMessage(BuildContext context, String text, {bool error = false}) {
     ..showSnackBar(SnackBar(
       content: Text(text),
       behavior: SnackBarBehavior.floating,
-      backgroundColor: error ? const Color(0xFFB3261E) : AppColors.forest,
+      backgroundColor: error ? const Color(0xFFB3261E) : const Color.fromARGB(255, 173, 247, 224),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     ));
 }

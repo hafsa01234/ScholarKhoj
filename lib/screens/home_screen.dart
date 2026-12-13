@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/form_widgets.dart';
+import 'admin_screen.dart';
+import 'home_tab.dart';
+import 'saved_tab.dart';
 
 // ------------------------------------------------------------------- helpers
 
@@ -133,11 +136,26 @@ class _HomeScreenState extends State<HomeScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
   }
 
-  Future<void> _toggleSave(String uid, String id, bool isSaved) async {
+  Future<void> _toggleSave(String uid, String id, bool isSaved,
+      {bool quiet = false}) async {
     try {
       await FirebaseFirestore.instance.collection('users').doc(uid).set({
         'saved': isSaved ? FieldValue.arrayRemove([id]) : FieldValue.arrayUnion([id]),
       }, SetOptions(merge: true));
+      if (!mounted || quiet) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(isSaved ? 'Removed from saved' : 'Saved'),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: AppColors.forest,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          action: SnackBarAction(
+            label: 'UNDO',
+            textColor: const Color(0xFF9BE3C3),
+            onPressed: () => _toggleSave(uid, id, !isSaved, quiet: true),
+          ),
+        ));
     } catch (_) {
       if (mounted) showMessage(context, 'Could not update saved list.', error: true);
     }
@@ -160,7 +178,7 @@ class _HomeScreenState extends State<HomeScreen> {
         void toggleSave(String id) => _toggleSave(user.uid, id, saved.contains(id));
 
         final pages = <Widget>[
-          _HomeTab(
+          HomeTab(
             name: name,
             percent: profilePercent(name, email, data),
             onComplete: () => _showEditProfile(
@@ -178,7 +196,11 @@ class _HomeScreenState extends State<HomeScreen> {
             saved: saved,
             onToggleSave: toggleSave,
           ),
-          const _PlaceholderTab(icon: Icons.bookmark_border_rounded, title: 'Saved'),
+          SavedTab(
+            saved: saved,
+            onToggleSave: toggleSave,
+            onBrowse: () => setState(() => _tab = 1),
+          ),
           _ProfileTab(
             uid: user.uid,
             data: data,
@@ -259,91 +281,6 @@ class _Avatar extends StatelessWidget {
       child: Text(text,
           style: TextStyle(
               color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.34)),
-    );
-  }
-}
-
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.overline, this.title, {this.action, this.onAction});
-  final String overline;
-  final String title;
-  final String? action;
-  final VoidCallback? onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(overline,
-                  style: const TextStyle(
-                      fontSize: 11,
-                      letterSpacing: 1,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.muted)),
-              const SizedBox(height: 4),
-              Text(title,
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
-            ],
-          ),
-        ),
-        if (action != null)
-          InkWell(
-            onTap: onAction,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-              child: Text(action!,
-                  style: const TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.forest)),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _CategoryCard extends StatelessWidget {
-  const _CategoryCard(this.icon, this.label, this.count);
-  final IconData icon;
-  final String label;
-  final String count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-                color: AppColors.mint, borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, color: AppColors.forest, size: 20),
-          ),
-          const SizedBox(height: 14),
-          Text(label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text(count,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, color: AppColors.muted)),
-        ],
-      ),
     );
   }
 }
@@ -429,469 +366,6 @@ class _FilterChip extends StatelessWidget {
                 fontSize: 13,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 color: selected ? Colors.white : AppColors.ink)),
-      ),
-    );
-  }
-}
-
-// ------------------------------------------------------- featured scholarships
-
-class _FeaturedCard extends StatelessWidget {
-  const _FeaturedCard(this.s, {required this.saved, required this.onToggle});
-  final _Scholarship s;
-  final bool saved;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 250,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: s.tileBg, borderRadius: BorderRadius.circular(14)),
-                child: Text(s.code,
-                    style: TextStyle(
-                        fontSize: 12, fontWeight: FontWeight.w800, color: s.tileFg)),
-              ),
-              const Spacer(),
-              _BookmarkButton(saved: saved, onTap: onToggle),
-            ],
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Flexible(
-                child: Text(s.country.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 0.6,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.forest)),
-              ),
-              const SizedBox(width: 8),
-              const _VerifiedBadge(),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(s.title,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 17, fontWeight: FontWeight.w800, height: 1.25)),
-          const Spacer(),
-          Row(
-            children: [
-              _Chip(s.level, bg: const Color(0xFFF0F2F1), fg: AppColors.muted),
-              const SizedBox(width: 8),
-              Flexible(child: _Chip(s.funding, bg: AppColors.mint, fg: AppColors.forest)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: AppColors.border),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.access_time_rounded, size: 16, color: AppColors.muted),
-              const SizedBox(width: 6),
-              const Text('Deadline',
-                  style: TextStyle(fontSize: 12, color: AppColors.muted)),
-              const Spacer(),
-              Text(s.deadline,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ------------------------------------------------------- upcoming deadlines
-
-class _DeadlineRow extends StatelessWidget {
-  const _DeadlineRow(this.s);
-  final _Scholarship s;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 52,
-            decoration: BoxDecoration(
-                color: AppColors.mint, borderRadius: BorderRadius.circular(14)),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(s.date.day.toString().padLeft(2, '0'),
-                    style: const TextStyle(
-                        fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.forest)),
-                Text(_months[s.date.month - 1].toUpperCase(),
-                    style: const TextStyle(
-                        fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.forest)),
-              ],
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(s.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 3),
-                Text('${s.country} · ${s.level}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 12, color: AppColors.muted)),
-              ],
-            ),
-          ),
-          const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
-        ],
-      ),
-    );
-  }
-}
-
-// ------------------------------------------------------- complete profile card
-
-class _CompleteProfileCard extends StatelessWidget {
-  const _CompleteProfileCard({required this.percent, required this.onTap});
-  final int percent;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: const Color(0xFF083D2D),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.person_outline_rounded,
-                    color: Colors.white, size: 21),
-              ),
-              const SizedBox(width: 12),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Complete your profile',
-                        style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800)),
-                    SizedBox(height: 2),
-                    Text('Get scholarship matches made for you.',
-                        style: TextStyle(color: Color(0xFFBFE6D4), fontSize: 12)),
-                  ],
-                ),
-              ),
-              Text('$percent%',
-                  style: const TextStyle(
-                      color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-            ],
-          ),
-          const SizedBox(height: 14),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: percent / 100,
-              minHeight: 8,
-              backgroundColor: Colors.white.withValues(alpha: 0.15),
-              valueColor: const AlwaysStoppedAnimation(Color(0xFF5FD4A0)),
-            ),
-          ),
-          const SizedBox(height: 14),
-          ElevatedButton(
-            onPressed: onTap,
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: AppColors.forest,
-              minimumSize: const Size.fromHeight(46),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-            child: const Text('Complete profile'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ------------------------------------------------------------------ Home tab
-
-class _HomeTab extends StatelessWidget {
-  const _HomeTab({
-    required this.name,
-    required this.percent,
-    required this.onComplete,
-    required this.onSearch,
-    required this.saved,
-    required this.onToggleSave,
-  });
-
-  final String name;
-  final int percent;
-  final VoidCallback onComplete;
-  final VoidCallback onSearch;
-  final Set<String> saved;
-  final void Function(String id) onToggleSave;
-
-  String get _greeting {
-    final h = DateTime.now().hour;
-    if (h < 12) return 'GOOD MORNING,';
-    if (h < 17) return 'GOOD AFTERNOON,';
-    return 'GOOD EVENING,';
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    const pad = EdgeInsets.symmetric(horizontal: 20);
-    final featured = _scholarships.take(3).toList();
-    final byDate = [..._scholarships]..sort((a, b) => a.date.compareTo(b.date));
-    final upcoming = byDate.take(3).toList();
-
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [AppColors.mint, Colors.white],
-          stops: [0, 0.4],
-        ),
-      ),
-      child: ListView(
-        padding: const EdgeInsets.only(top: 16, bottom: 24),
-        children: [
-          // Top bar: logo + bell
-          Padding(
-            padding: pad,
-            child: Row(
-              children: [
-                const BrandMark(size: 40),
-                const SizedBox(width: 10),
-                const BrandName(size: 22),
-                const Spacer(),
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: const Icon(Icons.notifications_none_rounded, size: 22),
-                    ),
-                    Positioned(
-                      top: 9,
-                      right: 10,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                            color: Color(0xFFE5484D), shape: BoxShape.circle),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 26),
-
-          // Greeting + avatar
-          Padding(
-            padding: pad,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_greeting,
-                    style: const TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 1,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.muted)),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.5)),
-                    ),
-                    _Avatar(initialsOf(name)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-
-          // Search bar (tap = go to Search tab)
-          Padding(
-            padding: pad,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onSearch,
-              child: Container(
-                height: 54,
-                padding: const EdgeInsets.only(left: 16, right: 8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.border),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.search_rounded, color: AppColors.muted),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text('Search scholarships, countries...',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: AppColors.muted, fontSize: 14)),
-                    ),
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                          color: AppColors.forest,
-                          borderRadius: BorderRadius.circular(12)),
-                      child: const Icon(Icons.tune_rounded, color: Colors.white, size: 20),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 30),
-
-          // Categories
-          const Padding(
-            padding: pad,
-            child: _SectionTitle('EXPLORE OPPORTUNITIES', 'Scholarship categories'),
-          ),
-          const SizedBox(height: 14),
-          const Padding(
-            padding: pad,
-            child: Row(
-              children: [
-                Expanded(
-                    child: _CategoryCard(
-                        Icons.verified_user_outlined, 'Fully Funded', '184 scholarships')),
-                SizedBox(width: 10),
-                Expanded(
-                    child: _CategoryCard(
-                        Icons.description_outlined, "Master's", '243 scholarships')),
-                SizedBox(width: 10),
-                Expanded(
-                    child: _CategoryCard(
-                        Icons.public_rounded, 'International', '42 countries')),
-              ],
-            ),
-          ),
-          const SizedBox(height: 30),
-
-          // Featured scholarships (scrolls sideways)
-          Padding(
-            padding: pad,
-            child: _SectionTitle('SELECTED FOR YOU', 'Featured scholarships',
-                action: 'See all', onAction: onSearch),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            height: 262,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: pad,
-              itemCount: featured.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (_, i) => _FeaturedCard(
-                featured[i],
-                saved: saved.contains(featured[i].id),
-                onToggle: () => onToggleSave(featured[i].id),
-              ),
-            ),
-          ),
-          const SizedBox(height: 30),
-
-          // Upcoming deadlines
-          Padding(
-            padding: pad,
-            child: _SectionTitle("DON'T MISS OUT", 'Upcoming deadlines',
-                action: 'View all', onAction: onSearch),
-          ),
-          const SizedBox(height: 14),
-          Padding(
-            padding: pad,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.border),
-              ),
-              child: Column(
-                children: [
-                  for (int i = 0; i < upcoming.length; i++) ...[
-                    if (i > 0) const Divider(height: 1, color: AppColors.border),
-                    _DeadlineRow(upcoming[i]),
-                  ],
-                ],
-              ),
-            ),
-          ),
-
-          // Complete profile card
-          if (percent < 100) ...[
-            const SizedBox(height: 24),
-            Padding(
-              padding: pad,
-              child: _CompleteProfileCard(percent: percent, onTap: onComplete),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -1324,30 +798,6 @@ class _SearchTabState extends State<_SearchTab> {
   }
 }
 
-// ----------------------------------------------------------- other tabs
-
-class _PlaceholderTab extends StatelessWidget {
-  const _PlaceholderTab({required this.icon, required this.title});
-  final IconData icon;
-  final String title;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 44, color: AppColors.forest),
-          const SizedBox(height: 12),
-          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 4),
-          const Text('Coming soon', style: TextStyle(color: AppColors.muted)),
-        ],
-      ),
-    );
-  }
-}
-
 // ---------------------------------------------------------------- Profile tab
 
 Future<void> _showEditProfile(
@@ -1723,7 +1173,8 @@ class _ProfileTab extends StatelessWidget {
                 const Divider(height: 1, color: AppColors.border),
                 _MenuTile(Icons.verified_user_outlined, 'Admin dashboard',
                     'Manage scholarships and deadlines',
-                    onTap: () => showMessage(context, 'Admin dashboard coming soon.')),
+                    onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const AdminScreen()))),
               ],
             ],
           ),
