@@ -1,4 +1,5 @@
-ScholarKhoj🎓
+**ScholarKhoj🎓**
+
 Discover Scholarships. Explore Opportunities. Shape Your Future.
 ScholarKhoj is a scholarship discovery platform designed to help students find relevant scholarship opportunities through a centralized and user-friendly application.
 The platform aims to simplify scholarship searching by providing scholarship information, search and filtering capabilities, and a personalized space where students can save opportunities for future reference.
