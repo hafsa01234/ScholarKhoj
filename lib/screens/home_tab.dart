@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
+import '../models/scholarship_item.dart';
 import '../theme/app_theme.dart';
 import '../widgets/form_widgets.dart';
 import '../widgets/search_bar_box.dart';
 import 'details_screen.dart';
+import 'search_tab.dart';
 
-const _line = Color(0xFFDCE6E0);
 const _tile = Color(0xFFE3F1EA);
 
 class HomeTab extends StatelessWidget {
@@ -15,6 +16,9 @@ class HomeTab extends StatelessWidget {
     required this.percent,
     required this.onComplete,
     required this.onSearch,
+    required this.onQuick,
+    required this.items,
+    required this.loading,
     required this.saved,
     required this.onToggleSave,
   });
@@ -23,6 +27,9 @@ class HomeTab extends StatelessWidget {
   final int percent;
   final VoidCallback onComplete;
   final VoidCallback onSearch;
+  final void Function(SearchPreset preset) onQuick;
+  final List<ScholarshipItem> items;
+  final bool loading;
   final Set<String> saved;
   final void Function(String id) onToggleSave;
 
@@ -33,11 +40,20 @@ class HomeTab extends StatelessWidget {
     return 'Good evening';
   }
 
-  void _open(BuildContext context, ScholarshipInfo s) {
+  SearchPreset _p({String? country, String? level, String? funding, bool abroad = false}) =>
+      SearchPreset(
+        stamp: DateTime.now().microsecondsSinceEpoch,
+        country: country,
+        level: level,
+        funding: funding,
+        abroad: abroad,
+      );
+
+  void _open(BuildContext context, ScholarshipItem s) {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => ScholarshipDetailsScreen(
-          info: s,
+          item: s,
           saved: saved.contains(s.id),
           onToggleSave: () => onToggleSave(s.id),
         ),
@@ -49,11 +65,14 @@ class HomeTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final trimmed = name.trim();
     final first = trimmed.isEmpty ? 'there' : trimmed.split(RegExp(r'\s+')).first;
+    final upcoming = items.where((s) => s.isUpcoming).toList();
+    final featured =
+        upcoming.isNotEmpty ? upcoming.first : (items.isNotEmpty ? items.first : null);
+    final deadlines = upcoming.take(3).toList();
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
       children: [
-        // Top bar
         Row(
           children: [
             const Text('ScholarKhoj',
@@ -67,8 +86,6 @@ class HomeTab extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 22),
-
-        // Greeting
         Text('$_greeting, $first',
             style: const TextStyle(fontSize: 16, color: AppColors.muted)),
         const SizedBox(height: 6),
@@ -77,11 +94,9 @@ class HomeTab extends StatelessWidget {
                 fontSize: 32, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.8)),
         const SizedBox(height: 22),
 
-        // Search bar (tap = open Search tab)
         SearchBarBox(onTap: onSearch),
         const SizedBox(height: 28),
 
-        // Find your path
         const Text('Find your path',
             style: TextStyle(fontSize: 21, fontWeight: FontWeight.w500)),
         const SizedBox(height: 14),
@@ -89,35 +104,48 @@ class HomeTab extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _Quick(Icons.public_rounded, 'Abroad', onSearch),
-            _Quick(Icons.school_outlined, "Master's", onSearch),
-            _Quick(Icons.payments_outlined, 'Fully funded', onSearch),
-            _Quick(Icons.place_outlined, 'Bangladesh', onSearch),
+            _Quick(Icons.public_rounded, 'Abroad', () => onQuick(_p(abroad: true))),
+            _Quick(Icons.school_outlined, "Master's", () => onQuick(_p(level: "Master's"))),
+            _Quick(Icons.payments_outlined, 'Fully funded',
+                () => onQuick(_p(funding: 'Fully Funded'))),
+            _Quick(Icons.place_outlined, 'Bangladesh',
+                () => onQuick(_p(country: 'Bangladesh'))),
           ],
         ),
         const SizedBox(height: 30),
 
-        // A world of opportunity
-        _Header('A world of opportunity', 'View all', onSearch),
-        const SizedBox(height: 14),
-        GestureDetector(
-          onTap: () => _open(context, sampleItaly),
-          child: _Listing(
-            saved: saved.contains('sample-italy'),
-            onToggle: () => onToggleSave('sample-italy'),
-          ),
-        ),
-        const SizedBox(height: 30),
-
-        // Deadlines
-        _Header('Keep an eye on these', 'All deadlines', onSearch),
-        const SizedBox(height: 14),
-        _DateRow('DEC', '20', 'Italy Graduate Award', () => _open(context, sampleItaly)),
-        const SizedBox(height: 12),
-        _DateRow('JAN', '15', 'Hungary Study Grant', () => _open(context, sampleHungary)),
-        const SizedBox(height: 22),
-
-        const _InfoBox(),
+        if (loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (items.isEmpty)
+          const _EmptyNote()
+        else ...[
+          _Header('A world of opportunity', 'View all', onSearch),
+          const SizedBox(height: 14),
+          if (featured != null)
+            _Featured(
+              item: featured,
+              saved: saved.contains(featured.id),
+              onToggle: () => onToggleSave(featured.id),
+              onTap: () => _open(context, featured),
+            ),
+          if (deadlines.isNotEmpty) ...[
+            const SizedBox(height: 30),
+            _Header('Keep an eye on these', 'All deadlines', onSearch),
+            const SizedBox(height: 14),
+            for (final s in deadlines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _DateRow(s, () => _open(context, s)),
+              ),
+          ],
+          if (items.any((s) => s.isSample)) ...[
+            const SizedBox(height: 10),
+            const _InfoBox(),
+          ],
+        ],
 
         if (percent < 100) ...[
           const SizedBox(height: 16),
@@ -195,139 +223,142 @@ class _Quick extends StatelessWidget {
   }
 }
 
-class _PhotoFallback extends StatelessWidget {
-  const _PhotoFallback();
+class _Featured extends StatelessWidget {
+  const _Featured({
+    required this.item,
+    required this.saved,
+    required this.onToggle,
+    required this.onTap,
+  });
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFE9B99C), Color(0xFFB9714F)],
-        ),
-      ),
-      child: const Center(
-        child: Icon(Icons.account_balance_rounded, size: 72, color: Colors.white70),
-      ),
-    );
-  }
-}
-
-class _Listing extends StatelessWidget {
-  const _Listing({required this.saved, required this.onToggle});
+  final ScholarshipItem item;
   final bool saved;
   final VoidCallback onToggle;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final s = item;
+    return Material(
+      color: Colors.white,
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _line),
+        side: const BorderSide(color: AppColors.border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            height: 184,
-            width: double.infinity,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                Image.asset(
-                  'assets/images/italy.png',
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const _PhotoFallback(),
-                ),
-                Positioned(
-                  top: 14,
-                  left: 14,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.88),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Text('Sample listing',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-                  ),
-                ),
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: onToggle,
-                    child: Container(
-                      width: 44,
-                      height: 44,
-                      decoration: const BoxDecoration(
-                          color: Colors.white, shape: BoxShape.circle),
-                      child: Icon(
-                        saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-                        color: AppColors.forest,
-                        size: 24,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 150,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Container(
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF083D2D), Color(0xFF1FA06E)],
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text("ITALY · MASTER'S",
-                    style: TextStyle(fontSize: 14, letterSpacing: 0.8, color: AppColors.muted)),
-                const SizedBox(height: 10),
-                const Text('Italy Graduate Award',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w500, height: 1.2)),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                          color: _tile, borderRadius: BorderRadius.circular(10)),
-                      child: const Text('Fully Funded',
-                          style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.forest)),
+                  Center(
+                    child: Text(s.code,
+                        style: TextStyle(
+                            fontSize: 64,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white.withValues(alpha: 0.22))),
+                  ),
+                  if (s.isSample)
+                    Positioned(
+                      top: 14,
+                      left: 14,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.9),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text('Sample listing',
+                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                      ),
                     ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text('Deadline: 20 December',
-                          textAlign: TextAlign.right,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 13.5, color: AppColors.muted)),
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: onToggle,
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: const BoxDecoration(
+                            color: Colors.white, shape: BoxShape.circle),
+                        child: Icon(
+                          saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                          color: AppColors.forest,
+                          size: 24,
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                const Text('Illustrative programme · Details not verified',
-                    style: TextStyle(fontSize: 13, color: AppColors.muted)),
-              ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${s.country.toUpperCase()} · ${s.level.toUpperCase()}',
+                      style: const TextStyle(
+                          fontSize: 13, letterSpacing: 0.8, color: AppColors.muted)),
+                  const SizedBox(height: 8),
+                  Text(s.title,
+                      style: const TextStyle(
+                          fontSize: 24, fontWeight: FontWeight.w600, height: 1.2)),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      if (s.funding.isNotEmpty)
+                        Container(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                          decoration: BoxDecoration(
+                              color: _tile, borderRadius: BorderRadius.circular(10)),
+                          child: Text(s.funding,
+                              style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.forest)),
+                        ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('Deadline: ${s.deadlineLong}',
+                            textAlign: TextAlign.right,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
 class _DateRow extends StatelessWidget {
-  const _DateRow(this.month, this.day, this.title, this.onTap);
-  final String month;
-  final String day;
-  final String title;
+  const _DateRow(this.item, this.onTap);
+  final ScholarshipItem item;
   final VoidCallback onTap;
 
   @override
@@ -337,7 +368,7 @@ class _DateRow extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: _line),
+        side: const BorderSide(color: AppColors.border),
       ),
       child: InkWell(
         onTap: onTap,
@@ -353,10 +384,10 @@ class _DateRow extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(month,
+                    Text(item.monthLabel,
                         style: const TextStyle(
                             fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.forest)),
-                    Text(day,
+                    Text(item.dayLabel,
                         style: const TextStyle(
                             fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.forest)),
                   ],
@@ -367,15 +398,16 @@ class _DateRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title,
+                    Text(item.title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 4),
-                    const Text('Sample listing · Unverified date',
+                    Text(
+                        '${item.country}${item.level.isEmpty ? '' : ' · ${item.level}'}${item.isSample ? ' · Sample' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                        style: const TextStyle(fontSize: 13, color: AppColors.muted)),
                   ],
                 ),
               ),
@@ -383,6 +415,34 @@ class _DateRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _EmptyNote extends StatelessWidget {
+  const _EmptyNote();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: const Row(
+        children: [
+          Icon(Icons.school_outlined, color: AppColors.forest, size: 34),
+          SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              'No scholarships have been added yet. Please check back soon.',
+              style: TextStyle(fontSize: 15, height: 1.4, color: AppColors.muted),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -413,7 +473,7 @@ class _InfoBox extends StatelessWidget {
                         fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.forest)),
                 SizedBox(height: 6),
                 Text(
-                  'Listings, funding and dates are demo data. Always confirm with the official provider.',
+                  'Some listings, funding and dates are demo data. Always confirm with the official provider.',
                   style: TextStyle(fontSize: 15, height: 1.4, color: Color(0xFF2D4A3E)),
                 ),
               ],
@@ -437,7 +497,7 @@ class _ProfileNudge extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _line),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [

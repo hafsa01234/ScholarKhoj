@@ -2,12 +2,14 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../models/scholarship_item.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/form_widgets.dart';
 import 'admin_screen.dart';
 import 'home_tab.dart';
 import 'saved_tab.dart';
+import 'search_tab.dart';
 
 // ------------------------------------------------------------------- helpers
 
@@ -30,88 +32,6 @@ int profilePercent(String name, String email, Map<String, dynamic>? data) {
   return (filled / 6 * 100).round();
 }
 
-// ------------------------------------------------------------- sample data
-
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-class _Scholarship {
-  _Scholarship({
-    required this.id,
-    required this.code,
-    required this.country,
-    required this.title,
-    required this.level,
-    required this.funding,
-    required this.date,
-    required this.tileBg,
-    required this.tileFg,
-  });
-
-  final String id;
-  final String code;
-  final String country;
-  final String title;
-  final String level;
-  final String funding;
-  final DateTime date;
-  final Color tileBg;
-  final Color tileFg;
-
-  String get deadline =>
-      '${date.day.toString().padLeft(2, '0')} ${_months[date.month - 1]}';
-}
-
-// Sample data for now. Later this will come from Firestore.
-final _scholarships = <_Scholarship>[
-  _Scholarship(
-    id: 'bologna',
-    code: 'IT',
-    country: 'Italy',
-    title: 'University of Bologna Scholarship',
-    level: "Master's",
-    funding: 'Fully Funded',
-    date: DateTime(2026, 12, 20),
-    tileBg: const Color(0xFFFDE8E6),
-    tileFg: const Color(0xFFC0504A),
-  ),
-  _Scholarship(
-    id: 'chevening',
-    code: 'GB',
-    country: 'United Kingdom',
-    title: 'Chevening Scholarship',
-    level: "Master's",
-    funding: 'Fully Funded',
-    date: DateTime(2026, 11, 5),
-    tileBg: const Color(0xFFE6EEFB),
-    tileFg: const Color(0xFF2F5DA8),
-  ),
-  _Scholarship(
-    id: 'daad',
-    code: 'DE',
-    country: 'Germany',
-    title: 'DAAD Scholarship',
-    level: "Master's",
-    funding: 'Fully Funded',
-    date: DateTime(2026, 11, 15),
-    tileBg: const Color(0xFFFFF3D6),
-    tileFg: const Color(0xFF9A6A00),
-  ),
-  _Scholarship(
-    id: 'pm-award',
-    code: 'BD',
-    country: 'Bangladesh',
-    title: 'Prime Minister Education Award',
-    level: 'Undergraduate',
-    funding: 'Partial Funding',
-    date: DateTime(2026, 12, 20),
-    tileBg: const Color(0xFFE3F4EC),
-    tileFg: AppColors.forest,
-  ),
-];
-
 // --------------------------------------------------------------- HomeScreen
 
 class HomeScreen extends StatefulWidget {
@@ -124,6 +44,14 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
   final _searchFocus = FocusNode();
+  SearchPreset? _preset;
+
+  final String? _uid = FirebaseAuth.instance.currentUser?.uid;
+  late final Stream<DocumentSnapshot<Map<String, dynamic>>>? _userStream = _uid == null
+      ? null
+      : FirebaseFirestore.instance.collection('users').doc(_uid).snapshots();
+  late final Stream<QuerySnapshot<Map<String, dynamic>>> _scholarshipStream =
+      FirebaseFirestore.instance.collection('scholarships').snapshots();
 
   @override
   void dispose() {
@@ -135,6 +63,11 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _tab = 1);
     WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
   }
+
+  void _openPreset(SearchPreset p) => setState(() {
+        _preset = p;
+        _tab = 1;
+      });
 
   Future<void> _toggleSave(String uid, String id, bool isSaved,
       {bool quiet = false}) async {
@@ -164,12 +97,13 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return const SizedBox.shrink();
+    final userStream = _userStream;
+    if (user == null || userStream == null) return const SizedBox.shrink();
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
-      builder: (context, snap) {
-        final data = snap.data?.data();
+      stream: userStream,
+      builder: (context, userSnap) {
+        final data = userSnap.data?.data();
         final name = (data?['name'] as String?) ?? user.displayName ?? 'Student';
         final email = user.email ?? '';
         final saved = ((data?['saved'] as List?) ?? const <dynamic>[])
@@ -177,89 +111,107 @@ class _HomeScreenState extends State<HomeScreen> {
             .toSet();
         void toggleSave(String id) => _toggleSave(user.uid, id, saved.contains(id));
 
-        final pages = <Widget>[
-          HomeTab(
-            name: name,
-            percent: profilePercent(name, email, data),
-            onComplete: () => _showEditProfile(
-              context,
-              uid: user.uid,
-              name: name,
-              prefs: prefsOf(data),
-            ),
-            onSearch: _openSearch,
-            saved: saved,
-            onToggleSave: toggleSave,
-          ),
-          _SearchTab(
-            focusNode: _searchFocus,
-            saved: saved,
-            onToggleSave: toggleSave,
-          ),
-          SavedTab(
-            saved: saved,
-            onToggleSave: toggleSave,
-            onBrowse: () => setState(() => _tab = 1),
-          ),
-          _ProfileTab(
-            uid: user.uid,
-            data: data,
-            name: name,
-            email: email,
-            onLogout: () => FirebaseAuth.instance.signOut(),
-          ),
-        ];
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: _scholarshipStream,
+          builder: (context, schSnap) {
+            final loading = !schSnap.hasData && !schSnap.hasError;
+            final items = schSnap.hasData
+                ? ScholarshipItem.listFrom(schSnap.data!)
+                : <ScholarshipItem>[];
 
-        return Scaffold(
-          body: SafeArea(child: IndexedStack(index: _tab, children: pages)),
-          bottomNavigationBar: NavigationBarTheme(
-            data: NavigationBarThemeData(
-              backgroundColor: Colors.white,
-              indicatorColor: AppColors.mint,
-              elevation: 0,
-              labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: s.contains(WidgetState.selected)
-                        ? AppColors.forest
-                        : AppColors.muted,
-                  )),
-              iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-                    color: s.contains(WidgetState.selected)
-                        ? AppColors.forest
-                        : AppColors.muted,
-                  )),
-            ),
-            child: NavigationBar(
-              selectedIndex: _tab,
-              onDestinationSelected: (i) => setState(() => _tab = i),
-              destinations: const [
-                NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home_rounded),
-                    label: 'Home'),
-                NavigationDestination(
-                    icon: Icon(Icons.search_rounded),
-                    selectedIcon: Icon(Icons.search_rounded),
-                    label: 'Search'),
-                NavigationDestination(
-                    icon: Icon(Icons.bookmark_border_rounded),
-                    selectedIcon: Icon(Icons.bookmark_rounded),
-                    label: 'Saved'),
-                NavigationDestination(
-                    icon: Icon(Icons.person_outline_rounded),
-                    selectedIcon: Icon(Icons.person_rounded),
-                    label: 'Profile'),
-              ],
-            ),
-          ),
+            final pages = <Widget>[
+              HomeTab(
+                name: name,
+                percent: profilePercent(name, email, data),
+                onComplete: () => _showEditProfile(
+                  context,
+                  uid: user.uid,
+                  name: name,
+                  prefs: prefsOf(data),
+                ),
+                onSearch: _openSearch,
+                onQuick: _openPreset,
+                items: items,
+                loading: loading,
+                saved: saved,
+                onToggleSave: toggleSave,
+              ),
+              SearchTab(
+                items: items,
+                loading: loading,
+                focusNode: _searchFocus,
+                saved: saved,
+                onToggleSave: toggleSave,
+                preset: _preset,
+              ),
+              SavedTab(
+                items: items,
+                loading: loading,
+                saved: saved,
+                onToggleSave: toggleSave,
+                onBrowse: () => setState(() => _tab = 1),
+              ),
+              _ProfileTab(
+                uid: user.uid,
+                data: data,
+                name: name,
+                email: email,
+                onLogout: () => FirebaseAuth.instance.signOut(),
+              ),
+            ];
+
+            return Scaffold(
+              body: SafeArea(child: IndexedStack(index: _tab, children: pages)),
+              bottomNavigationBar: NavigationBarTheme(
+                data: NavigationBarThemeData(
+                  backgroundColor: Colors.white,
+                  indicatorColor: AppColors.mint,
+                  elevation: 0,
+                  labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: s.contains(WidgetState.selected)
+                            ? AppColors.forest
+                            : AppColors.muted,
+                      )),
+                  iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
+                        color: s.contains(WidgetState.selected)
+                            ? AppColors.forest
+                            : AppColors.muted,
+                      )),
+                ),
+                child: NavigationBar(
+                  selectedIndex: _tab,
+                  onDestinationSelected: (i) => setState(() => _tab = i),
+                  destinations: const [
+                    NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home_rounded),
+                        label: 'Home'),
+                    NavigationDestination(
+                        icon: Icon(Icons.search_rounded),
+                        selectedIcon: Icon(Icons.search_rounded),
+                        label: 'Search'),
+                    NavigationDestination(
+                        icon: Icon(Icons.bookmark_border_rounded),
+                        selectedIcon: Icon(Icons.bookmark_rounded),
+                        label: 'Saved'),
+                    NavigationDestination(
+                        icon: Icon(Icons.person_outline_rounded),
+                        selectedIcon: Icon(Icons.person_rounded),
+                        label: 'Profile'),
+                  ],
+                ),
+              ),
+            );
+          },
         );
       },
     );
   }
 }
 
-// ---------------------------------------------------------------- small parts
+// ---------------------------------------------------------------- Profile tab
 
 class _Avatar extends StatelessWidget {
   const _Avatar(this.text, {this.size = 44, this.fill = AppColors.forest});
@@ -284,521 +236,6 @@ class _Avatar extends StatelessWidget {
     );
   }
 }
-
-class _Chip extends StatelessWidget {
-  const _Chip(this.text, {required this.bg, required this.fg});
-  final String text;
-  final Color bg;
-  final Color fg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-      child: Text(text,
-          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: fg)),
-    );
-  }
-}
-
-class _VerifiedBadge extends StatelessWidget {
-  const _VerifiedBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-      decoration: BoxDecoration(
-          color: AppColors.mint, borderRadius: BorderRadius.circular(8)),
-      child: const Text('✓ VERIFIED',
-          style: TextStyle(
-              fontSize: 9, fontWeight: FontWeight.w800, color: AppColors.forest)),
-    );
-  }
-}
-
-class _BookmarkButton extends StatelessWidget {
-  const _BookmarkButton({required this.saved, required this.onTap});
-  final bool saved;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-            color: AppColors.mint, borderRadius: BorderRadius.circular(14)),
-        child: Icon(
-          saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
-          color: AppColors.forest,
-          size: 22,
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip(this.label, {required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? AppColors.forest : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? AppColors.forest : AppColors.border),
-        ),
-        child: Text(label,
-            style: TextStyle(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: selected ? Colors.white : AppColors.ink)),
-      ),
-    );
-  }
-}
-
-// ----------------------------------------------------------------- Search tab
-
-class _SearchCard extends StatelessWidget {
-  const _SearchCard(this.s, {required this.saved, required this.onToggle});
-  final _Scholarship s;
-  final bool saved;
-  final VoidCallback onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 50,
-            height: 50,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-                color: s.tileBg, borderRadius: BorderRadius.circular(14)),
-            child: Text(s.code,
-                style: TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w800, color: s.tileFg)),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(s.country.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontSize: 11,
-                              letterSpacing: 0.6,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.forest)),
-                    ),
-                    const SizedBox(width: 8),
-                    const _VerifiedBadge(),
-                    const Spacer(),
-                    _BookmarkButton(saved: saved, onTap: onToggle),
-                  ],
-                ),
-                Text(s.title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800, height: 1.25)),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _Chip(s.level, bg: const Color(0xFFF0F2F1), fg: AppColors.muted),
-                    _Chip(s.funding, bg: AppColors.mint, fg: AppColors.forest),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                const Divider(height: 1, color: AppColors.border),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Icon(Icons.access_time_rounded,
-                        size: 16, color: AppColors.muted),
-                    const SizedBox(width: 6),
-                    const Text('Deadline',
-                        style: TextStyle(fontSize: 12, color: AppColors.muted)),
-                    const Spacer(),
-                    Text(s.deadline,
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SearchTab extends StatefulWidget {
-  const _SearchTab({
-    required this.focusNode,
-    required this.saved,
-    required this.onToggleSave,
-  });
-
-  final FocusNode focusNode;
-  final Set<String> saved;
-  final void Function(String id) onToggleSave;
-
-  @override
-  State<_SearchTab> createState() => _SearchTabState();
-}
-
-class _SearchTabState extends State<_SearchTab> {
-  final _controller = TextEditingController();
-  String? _country;
-  String? _level;
-  String? _funding;
-  bool _byDeadline = false;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  int get _activeFilters => [_country, _level, _funding].where((e) => e != null).length;
-
-  List<_Scholarship> get _results {
-    final q = _controller.text.trim().toLowerCase();
-    final list = _scholarships.where((s) {
-      if (_country != null && s.country != _country) return false;
-      if (_level != null && s.level != _level) return false;
-      if (_funding != null && s.funding != _funding) return false;
-      if (q.isEmpty) return true;
-      return '${s.title} ${s.country} ${s.level} ${s.funding}'.toLowerCase().contains(q);
-    }).toList();
-    if (_byDeadline) list.sort((a, b) => a.date.compareTo(b.date));
-    return list;
-  }
-
-  void _clearFilters() => setState(() {
-        _country = null;
-        _level = null;
-        _funding = null;
-      });
-
-  Future<void> _openFilters() async {
-    String? country = _country;
-    String? level = _level;
-    String? funding = _funding;
-    final countries = _scholarships.map((s) => s.country).toSet().toList();
-    final levels = _scholarships.map((s) => s.level).toSet().toList();
-    final fundings = _scholarships.map((s) => s.funding).toSet().toList();
-
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheet) {
-          Widget group(
-              String title, List<String> options, String? value, void Function(String?) pick) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final o in options)
-                      _FilterChip(
-                        o,
-                        selected: value == o,
-                        onTap: () => setSheet(() => pick(value == o ? null : o)),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-              ],
-            );
-          }
-
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-                24, 22, 24, MediaQuery.of(ctx).viewInsets.bottom + 24),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text('Filters',
-                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                      ),
-                      TextButton(
-                        onPressed: () => setSheet(() {
-                          country = null;
-                          level = null;
-                          funding = null;
-                        }),
-                        child: const Text('Clear all',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800, color: AppColors.forest)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  group('Country', countries, country, (v) => country = v),
-                  group('Study level', levels, level, (v) => level = v),
-                  group('Funding', fundings, funding, (v) => funding = v),
-                  PrimaryButton(
-                    label: 'Show results',
-                    onPressed: () {
-                      setState(() {
-                        _country = country;
-                        _level = level;
-                        _funding = funding;
-                      });
-                      Navigator.of(ctx).pop();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final results = _results;
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-      children: [
-        // Top bar
-        Row(
-          children: [
-            const BrandMark(size: 40),
-            const Expanded(
-              child: Center(
-                child: Text('Find scholarships',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              ),
-            ),
-            const SizedBox(width: 40),
-          ],
-        ),
-        const SizedBox(height: 18),
-
-        // Search field + filter button
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _controller,
-                focusNode: widget.focusNode,
-                textInputAction: TextInputAction.search,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Search scholarships...',
-                  prefixIcon:
-                      const Icon(Icons.search_rounded, color: AppColors.muted, size: 22),
-                  suffixIcon: _controller.text.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.close_rounded,
-                              color: AppColors.muted, size: 20),
-                          onPressed: () => setState(_controller.clear),
-                        ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: _openFilters,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Container(
-                    width: 54,
-                    height: 54,
-                    decoration: BoxDecoration(
-                      color: AppColors.forest,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: const Icon(Icons.tune_rounded, color: Colors.white, size: 24),
-                  ),
-                  if (_activeFilters > 0)
-                    Positioned(
-                      top: -5,
-                      right: -5,
-                      child: Container(
-                        width: 20,
-                        height: 20,
-                        alignment: Alignment.center,
-                        decoration: const BoxDecoration(
-                            color: Color(0xFFE5484D), shape: BoxShape.circle),
-                        child: Text('$_activeFilters',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w800)),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 18),
-
-        // Quick filters
-        const Text('Quick filters',
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              _FilterChip('All', selected: _activeFilters == 0, onTap: _clearFilters),
-              const SizedBox(width: 8),
-              _FilterChip('Italy',
-                  selected: _country == 'Italy',
-                  onTap: () => setState(
-                      () => _country = _country == 'Italy' ? null : 'Italy')),
-              const SizedBox(width: 8),
-              _FilterChip("Master's",
-                  selected: _level == "Master's",
-                  onTap: () => setState(
-                      () => _level = _level == "Master's" ? null : "Master's")),
-              const SizedBox(width: 8),
-              _FilterChip('Fully Funded',
-                  selected: _funding == 'Fully Funded',
-                  onTap: () => setState(() =>
-                      _funding = _funding == 'Fully Funded' ? null : 'Fully Funded')),
-            ],
-          ),
-        ),
-        const SizedBox(height: 26),
-
-        // Heading
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('Recommended for you',
-                      style: TextStyle(
-                          fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4)),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${results.length} ${results.length == 1 ? 'scholarship' : 'scholarships'} found',
-                    style: const TextStyle(fontSize: 13, color: AppColors.muted),
-                  ),
-                ],
-              ),
-            ),
-            InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                setState(() => _byDeadline = !_byDeadline);
-                showMessage(
-                    context,
-                    _byDeadline
-                        ? 'Sorted by nearest deadline.'
-                        : 'Sorted by recommended order.');
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Icon(Icons.settings_outlined,
-                    size: 22,
-                    color: _byDeadline ? AppColors.forest : AppColors.muted),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-
-        // Results
-        if (results.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 40),
-            child: Column(
-              children: [
-                const Icon(Icons.search_off_rounded, size: 44, color: AppColors.forest),
-                const SizedBox(height: 12),
-                const Text('No scholarships found',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 4),
-                const Text('Try a different word or clear your filters.',
-                    style: TextStyle(color: AppColors.muted, fontSize: 13)),
-                const SizedBox(height: 14),
-                TextButton(
-                  onPressed: () {
-                    _controller.clear();
-                    _clearFilters();
-                  },
-                  child: const Text('Clear search and filters',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w800, color: AppColors.forest)),
-                ),
-              ],
-            ),
-          )
-        else
-          for (final s in results)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: _SearchCard(
-                s,
-                saved: widget.saved.contains(s.id),
-                onToggle: () => widget.onToggleSave(s.id),
-              ),
-            ),
-      ],
-    );
-  }
-}
-
-// ---------------------------------------------------------------- Profile tab
 
 Future<void> _showEditProfile(
   BuildContext context, {
@@ -1005,7 +442,6 @@ class _ProfileTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
       children: [
-        // Top bar: logo, title, settings
         Row(
           children: [
             const BrandMark(size: 40),
@@ -1033,7 +469,6 @@ class _ProfileTab extends StatelessWidget {
         ),
         const SizedBox(height: 18),
 
-        // Green profile card
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -1085,7 +520,6 @@ class _ProfileTab extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Scholarship preferences
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -1152,7 +586,6 @@ class _ProfileTab extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Menu list
         Material(
           color: Colors.white,
           clipBehavior: Clip.antiAlias,
@@ -1181,7 +614,6 @@ class _ProfileTab extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
-        // Log out
         Material(
           color: const Color(0xFFFDEEEE),
           borderRadius: BorderRadius.circular(16),

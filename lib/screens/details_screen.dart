@@ -1,57 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
+import '../models/scholarship_item.dart';
 import '../theme/app_theme.dart';
 import '../widgets/form_widgets.dart';
-
-class ScholarshipInfo {
-  const ScholarshipInfo({
-    required this.id,
-    required this.country,
-    required this.level,
-    required this.title,
-    required this.funding,
-    required this.deadline,
-    this.photo,
-  });
-
-  final String id;
-  final String country;
-  final String level;
-  final String title;
-  final String funding;
-  final String deadline;
-  final String? photo;
-}
-
-// Sample data. Later this will come from Firestore.
-const sampleItaly = ScholarshipInfo(
-  id: 'sample-italy',
-  country: 'Italy',
-  level: "Master's",
-  title: 'Italy Graduate Award',
-  funding: 'Fully Funded',
-  deadline: '20 December',
-  photo: 'assets/images/italy.png',
-);
-
-const sampleHungary = ScholarshipInfo(
-  id: 'sample-hungary',
-  country: 'Hungary',
-  level: "Master's",
-  title: 'Hungary Study Grant',
-  funding: 'To be confirmed',
-  deadline: '15 January',
-);
 
 class ScholarshipDetailsScreen extends StatefulWidget {
   const ScholarshipDetailsScreen({
     super.key,
-    required this.info,
+    required this.item,
     required this.saved,
     required this.onToggleSave,
   });
 
-  final ScholarshipInfo info;
+  final ScholarshipItem item;
   final bool saved;
   final VoidCallback onToggleSave;
 
@@ -62,10 +24,30 @@ class ScholarshipDetailsScreen extends StatefulWidget {
 class _ScholarshipDetailsScreenState extends State<ScholarshipDetailsScreen> {
   late bool _saved = widget.saved;
 
+  Future<void> _visit(String url) async {
+    if (url.trim().isEmpty) {
+      showMessage(context, 'No official link has been added yet.', error: true);
+      return;
+    }
+    var u = url.trim();
+    if (!u.startsWith('http')) u = 'https://$u';
+    final uri = Uri.tryParse(u);
+    try {
+      final ok = uri != null && await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!ok && mounted) {
+        showMessage(context, 'Could not open the link.', error: true);
+      }
+    } catch (_) {
+      if (mounted) showMessage(context, 'Could not open the link.', error: true);
+    }
+  }
+
+  List<String> _lines(String text) =>
+      text.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+
   @override
   Widget build(BuildContext context) {
-    final s = widget.info;
-    final photo = s.photo;
+    final s = widget.item;
 
     return Scaffold(
       backgroundColor: AppColors.mintLight,
@@ -74,25 +56,44 @@ class _ScholarshipDetailsScreenState extends State<ScholarshipDetailsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
           child: PrimaryButton(
             label: 'Visit official website',
-            onPressed: () =>
-                showMessage(context, 'Official links will be added with real data.'),
+            onPressed: () => _visit(s.applicationUrl),
           ),
         ),
       ),
       body: ListView(
         padding: EdgeInsets.zero,
         children: [
-          // Photo + back + bookmark
+          // Header
           SizedBox(
-            height: 260,
+            height: 220,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                if (photo == null)
-                  const _Fallback()
-                else
-                  Image.asset(photo,
-                      fit: BoxFit.cover, errorBuilder: (_, __, ___) => const _Fallback()),
+                Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF083D2D), Color(0xFF1FA06E)],
+                    ),
+                  ),
+                ),
+                Center(
+                  child: Container(
+                    width: 92,
+                    height: 92,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(s.code,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            fontWeight: FontWeight.w800)),
+                  ),
+                ),
                 Positioned(
                   top: 0,
                   left: 0,
@@ -142,57 +143,67 @@ class _ScholarshipDetailsScreenState extends State<ScholarshipDetailsScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _Pill(s.funding, bg: const Color(0xFFE3F1EA), fg: AppColors.forest),
-                    const _Pill('Sample listing',
-                        bg: Color(0xFFF0F2F1), fg: AppColors.muted),
+                    if (s.funding.isNotEmpty)
+                      _Pill(s.funding, bg: const Color(0xFFE3F1EA), fg: AppColors.forest),
+                    if (s.subject.isNotEmpty)
+                      _Pill(s.subject, bg: const Color(0xFFF0F2F1), fg: AppColors.muted),
+                    if (s.isSample)
+                      const _Pill('Sample listing',
+                          bg: Color(0xFFFFF3D6), fg: Color(0xFF9A6A00)),
                   ],
                 ),
                 const SizedBox(height: 22),
                 Row(
                   children: [
-                    Expanded(child: _InfoTile('Deadline', s.deadline)),
+                    Expanded(
+                        child: _InfoTile(
+                            s.isClosed ? 'Deadline (closed)' : 'Deadline', s.deadlineLong)),
                     const SizedBox(width: 12),
-                    Expanded(child: _InfoTile('Study level', s.level)),
+                    Expanded(
+                        child: _InfoTile('Study level',
+                            s.level.isEmpty ? 'Not set' : s.level)),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                        child: _InfoTile(
+                            'Subject', s.subject.isEmpty ? 'All fields' : s.subject)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                        child: _InfoTile(
+                            'Funding', s.funding.isEmpty ? 'Not set' : s.funding)),
                   ],
                 ),
                 const SizedBox(height: 26),
-                const Text('About this scholarship',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 8),
-                const Text(
-                  'This is an illustrative listing that shows how a scholarship page will look in ScholarKhoj. Real programmes will list eligibility, benefits and how to apply.',
-                  style: TextStyle(fontSize: 15, height: 1.5, color: Color(0xFF3E5A4F)),
-                ),
-                const SizedBox(height: 24),
-                const Text('Typical documents (sample)',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 10),
-                const _Bullet('Academic transcripts'),
-                const _Bullet('A statement of purpose'),
-                const _Bullet('Passport or national ID'),
-                const _Bullet('Language test score, if required'),
-                const SizedBox(height: 24),
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE3F1EA),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Icons.info_outline_rounded, color: AppColors.forest, size: 22),
-                      SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'A preview, not a promise. Funding and dates are demo data. Always confirm with the official provider.',
-                          style: TextStyle(
-                              fontSize: 14, height: 1.4, color: Color(0xFF2D4A3E)),
+                _Section('About this scholarship', s.description, bullets: false),
+                _Section('Eligibility requirements', s.eligibility,
+                    bullets: true, lines: _lines(s.eligibility)),
+                _Section('Benefits', s.benefits, bullets: true, lines: _lines(s.benefits)),
+                if (s.isSample)
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE3F1EA),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: const Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline_rounded,
+                            color: AppColors.forest, size: 22),
+                        SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'A preview, not a promise. This is demo data. Always confirm details with the official provider.',
+                            style: TextStyle(
+                                fontSize: 14, height: 1.4, color: Color(0xFF2D4A3E)),
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -202,21 +213,48 @@ class _ScholarshipDetailsScreenState extends State<ScholarshipDetailsScreen> {
   }
 }
 
-class _Fallback extends StatelessWidget {
-  const _Fallback();
+class _Section extends StatelessWidget {
+  const _Section(this.title, this.text, {required this.bullets, this.lines = const []});
+  final String title;
+  final String text;
+  final bool bullets;
+  final List<String> lines;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFE9B99C), Color(0xFFB9714F)],
-        ),
-      ),
-      child: const Center(
-        child: Icon(Icons.account_balance_rounded, size: 80, color: Colors.white70),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 10),
+          if (text.trim().isEmpty)
+            const Text('Not provided yet.',
+                style: TextStyle(fontSize: 15, color: AppColors.muted))
+          else if (bullets)
+            for (final l in lines)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.only(top: 2),
+                      child: Icon(Icons.check_circle_outline_rounded,
+                          color: AppColors.accent, size: 20),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: Text(l, style: const TextStyle(fontSize: 15, height: 1.4))),
+                  ],
+                ),
+              )
+          else
+            Text(text,
+                style: const TextStyle(
+                    fontSize: 15, height: 1.5, color: Color(0xFF3E5A4F))),
+        ],
       ),
     );
   }
@@ -267,11 +305,12 @@ class _InfoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDCE6E0)),
+        border: Border.all(color: AppColors.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -279,29 +318,9 @@ class _InfoTile extends StatelessWidget {
           Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
           const SizedBox(height: 4),
           Text(value,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-        ],
-      ),
-    );
-  }
-}
-
-class _Bullet extends StatelessWidget {
-  const _Bullet(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        children: [
-          const Icon(Icons.check_circle_outline_rounded,
-              color: AppColors.accent, size: 20),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 15))),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
         ],
       ),
     );
