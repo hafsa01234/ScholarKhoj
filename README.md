@@ -5,24 +5,6 @@
 **ScholarKhoj** is a scholarship discovery platform designed to help students find relevant scholarship opportunities through a centralized and user-friendly application.
 
 The platform aims to simplify scholarship searching by providing scholarship information, search and filtering capabilities, and a personalized space where students can save opportunities for future reference.
-
-\<!-- Replace this banner with your actual project banner -->
-
-\<p align="center">
-&#x20; \<img src="assets/images/scholarkhoj_banner.png" alt="ScholarKhoj Banner" width="100%">
-\</p>
-
-\<p align="center">
-&#x20; \<b>A Smart Scholarship Discovery Platform\</b>
-\</p>
-
-\<p align="center">
-&#x20; \<img src="[https://img.shields.io/badge/Project-Academic%20Project-blue](https://img.shields.io/badge/Project-Academic%20Project-blue)" alt="Academic Project">
-&#x20; \<img src="[https://img.shields.io/badge/Framework-Flutter-02569B?logo=flutter](https://img.shields.io/badge/Framework-Flutter-02569B?logo=flutter)" alt="Flutter">
-&#x20; \<img src="[https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase](https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase)" alt="Firebase">
-&#x20; \<img src="[https://img.shields.io/badge/Status-In%20Development-orange](https://img.shields.io/badge/Status-In%20Development-orange)" alt="Project Status">
-\</p>
-
 ---
 
 ## 📌 Table of Contents
