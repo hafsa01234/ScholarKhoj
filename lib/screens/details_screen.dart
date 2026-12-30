@@ -48,9 +48,11 @@ class _ScholarshipDetailsScreenState extends State<ScholarshipDetailsScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.item;
+    final c = context.c;
+    final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: AppColors.mintLight,
+      backgroundColor: c.bg,
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
@@ -132,8 +134,7 @@ class _ScholarshipDetailsScreenState extends State<ScholarshipDetailsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('${s.country.toUpperCase()} · ${s.level.toUpperCase()}',
-                    style: const TextStyle(
-                        fontSize: 13, letterSpacing: 0.8, color: AppColors.muted)),
+                    style: TextStyle(fontSize: 13, letterSpacing: 0.8, color: c.muted)),
                 const SizedBox(height: 8),
                 Text(s.title,
                     style: const TextStyle(
@@ -143,13 +144,12 @@ class _ScholarshipDetailsScreenState extends State<ScholarshipDetailsScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    if (s.funding.isNotEmpty)
-                      _Pill(s.funding, bg: const Color(0xFFE3F1EA), fg: AppColors.forest),
-                    if (s.subject.isNotEmpty)
-                      _Pill(s.subject, bg: const Color(0xFFF0F2F1), fg: AppColors.muted),
+                    if (s.funding.isNotEmpty) _Pill(s.funding, bg: c.brandSoft, fg: c.brand),
+                    if (s.subject.isNotEmpty) _Pill(s.subject, bg: c.field, fg: c.muted),
                     if (s.isSample)
-                      const _Pill('Sample listing',
-                          bg: Color(0xFFFFF3D6), fg: Color(0xFF9A6A00)),
+                      _Pill('Sample listing',
+                          bg: dark ? const Color(0xFF3A2E10) : const Color(0xFFFFF3D6),
+                          fg: dark ? const Color(0xFFF2C14E) : const Color(0xFF9A6A00)),
                   ],
                 ),
                 const SizedBox(height: 22),
@@ -185,20 +185,21 @@ class _ScholarshipDetailsScreenState extends State<ScholarshipDetailsScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE3F1EA),
+                      color: c.brandSoft,
                       borderRadius: BorderRadius.circular(16),
                     ),
-                    child: const Row(
+                    child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.info_outline_rounded,
-                            color: AppColors.forest, size: 22),
-                        SizedBox(width: 12),
+                        Icon(Icons.info_outline_rounded, color: c.brand, size: 22),
+                        const SizedBox(width: 12),
                         Expanded(
                           child: Text(
                             'A preview, not a promise. This is demo data. Always confirm details with the official provider.',
                             style: TextStyle(
-                                fontSize: 14, height: 1.4, color: Color(0xFF2D4A3E)),
+                                fontSize: 14,
+                                height: 1.4,
+                                color: c.ink.withValues(alpha: 0.85)),
                           ),
                         ),
                       ],
@@ -222,6 +223,7 @@ class _Section extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return Padding(
       padding: const EdgeInsets.only(bottom: 24),
       child: Column(
@@ -230,8 +232,7 @@ class _Section extends StatelessWidget {
           Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 10),
           if (text.trim().isEmpty)
-            const Text('Not provided yet.',
-                style: TextStyle(fontSize: 15, color: AppColors.muted))
+            Text('Not provided yet.', style: TextStyle(fontSize: 15, color: c.muted))
           else if (bullets)
             for (final l in lines)
               Padding(
@@ -252,8 +253,8 @@ class _Section extends StatelessWidget {
               )
           else
             Text(text,
-                style: const TextStyle(
-                    fontSize: 15, height: 1.5, color: Color(0xFF3E5A4F))),
+                style: TextStyle(
+                    fontSize: 15, height: 1.5, color: c.ink.withValues(alpha: 0.82))),
         ],
       ),
     );
@@ -304,18 +305,19 @@ class _InfoTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+          Text(label, style: TextStyle(fontSize: 12, color: c.muted)),
           const SizedBox(height: 4),
           Text(value,
               maxLines: 2,

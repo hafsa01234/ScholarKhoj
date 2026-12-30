@@ -74,6 +74,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return AuthShell(
       child: Form(
         key: _form,
@@ -85,8 +86,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const Text('Create your account',
                 style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, letterSpacing: -0.5)),
             const SizedBox(height: 6),
-            const Text('Start discovering opportunities made for you.',
-                style: TextStyle(fontSize: 14, color: AppColors.muted)),
+            Text('Start discovering opportunities made for you.',
+                style: TextStyle(fontSize: 14, color: c.muted)),
             const SizedBox(height: 24),
             AppTextField(
               label: 'Full name',
@@ -133,17 +134,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Text('Already have an account? ',
-                      style: TextStyle(fontSize: 13, color: AppColors.muted)),
+                  Text('Already have an account? ',
+                      style: TextStyle(fontSize: 13, color: c.muted)),
                   InkWell(
                     onTap: () => Navigator.of(context).pop(),
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 6),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
                       child: Text('Sign in',
                           style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.forest)),
+                              color: c.brand)),
                     ),
                   ),
                 ],

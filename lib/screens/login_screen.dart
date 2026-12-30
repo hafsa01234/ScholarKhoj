@@ -1,6 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/form_widgets.dart';
@@ -18,6 +19,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _loading = false;
+  bool _googleLoading = false;
 
   @override
   void dispose() {
@@ -40,12 +42,17 @@ class _LoginScreenState extends State<LoginScreen> {
         return 'No internet connection. Please try again.';
       case 'too-many-requests':
         return 'Too many attempts. Please wait a moment and try again.';
+      case 'account-exists-with-different-credential':
+        return 'An account with this email already exists. Sign in with your password.';
+      case 'operation-not-allowed':
+        return 'Google sign-in is not turned on for this project yet.';
       default:
         return e.message ?? 'Something went wrong. Please try again.';
     }
   }
 
   Future<void> _submit() async {
+    if (_loading || _googleLoading) return;
     if (!_form.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
@@ -62,6 +69,34 @@ class _LoginScreenState extends State<LoginScreen> {
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _google() async {
+    if (_loading || _googleLoading) return;
+    setState(() => _googleLoading = true);
+    try {
+      await AuthService().signInWithGoogle();
+      // On success the app switches to Home automatically.
+    } on FirebaseAuthException catch (e) {
+      // The user closed the Google window: not an error, say nothing.
+      const cancelled = {
+        'popup-closed-by-user',
+        'cancelled-popup-request',
+        'web-context-canceled',
+        'web-context-cancelled',
+        'canceled',
+        'cancelled',
+      };
+      if (!cancelled.contains(e.code) && mounted) {
+        showMessage(context, _errorText(e), error: true);
+      }
+    } catch (_) {
+      if (mounted) {
+        showMessage(context, 'Google sign-in failed. Please try again.', error: true);
+      }
+    } finally {
+      if (mounted) setState(() => _googleLoading = false);
     }
   }
 
@@ -84,6 +119,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final busy = _loading || _googleLoading;
     return AuthShell(
       child: Form(
         key: _form,
@@ -144,14 +180,20 @@ class _LoginScreenState extends State<LoginScreen> {
             SizedBox(
               height: 54,
               child: OutlinedButton.icon(
-                onPressed: () => showMessage(context, 'Google sign-in is coming soon.'),
+                onPressed: busy ? null : _google,
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.ink,
                   side: const BorderSide(color: AppColors.border),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
-                icon: const Icon(Icons.g_mobiledata_rounded, size: 32),
+                icon: _googleLoading
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.g_mobiledata_rounded, size: 32),
                 label: const Text('Continue with Google'),
               ),
             ),

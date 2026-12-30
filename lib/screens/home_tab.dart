@@ -7,8 +7,6 @@ import '../widgets/search_bar_box.dart';
 import 'details_screen.dart';
 import 'search_tab.dart';
 
-const _tile = Color(0xFFE3F1EA);
-
 class HomeTab extends StatelessWidget {
   const HomeTab({
     super.key,
@@ -63,6 +61,7 @@ class HomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     final trimmed = name.trim();
     final first = trimmed.isEmpty ? 'there' : trimmed.split(RegExp(r'\s+')).first;
     final upcoming = items.where((s) => s.isUpcoming).toList();
@@ -80,14 +79,12 @@ class HomeTab extends StatelessWidget {
             const Spacer(),
             IconButton(
               onPressed: () => showMessage(context, 'No new notifications.'),
-              icon: const Icon(Icons.notifications_none_rounded,
-                  color: AppColors.forest, size: 28),
+              icon: Icon(Icons.notifications_none_rounded, color: c.brand, size: 28),
             ),
           ],
         ),
         const SizedBox(height: 22),
-        Text('$_greeting, $first',
-            style: const TextStyle(fontSize: 16, color: AppColors.muted)),
+        Text('$_greeting, $first', style: TextStyle(fontSize: 16, color: c.muted)),
         const SizedBox(height: 6),
         const Text('Where will you go next?',
             style: TextStyle(
@@ -177,8 +174,8 @@ class _Header extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
             child: Text(action,
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.forest)),
+                style: TextStyle(
+                    fontSize: 14, fontWeight: FontWeight.w800, color: context.c.brand)),
           ),
         ),
       ],
@@ -194,6 +191,7 @@ class _Quick extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return SizedBox(
       width: 76,
       child: Column(
@@ -205,10 +203,10 @@ class _Quick extends StatelessWidget {
               width: 68,
               height: 56,
               decoration: BoxDecoration(
-                color: _tile,
+                color: c.brandSoft,
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: Icon(icon, color: AppColors.forest, size: 26),
+              child: Icon(icon, color: c.brand, size: 26),
             ),
           ),
           const SizedBox(height: 8),
@@ -238,13 +236,14 @@ class _Featured extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     final s = item;
     return Material(
-      color: Colors.white,
+      color: c.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: c.border),
       ),
       child: InkWell(
         onTap: onTap,
@@ -284,7 +283,10 @@ class _Featured extends StatelessWidget {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Text('Sample listing',
-                            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: AppColors.ink)),
                       ),
                     ),
                   Positioned(
@@ -315,8 +317,7 @@ class _Featured extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${s.country.toUpperCase()} · ${s.level.toUpperCase()}',
-                      style: const TextStyle(
-                          fontSize: 13, letterSpacing: 0.8, color: AppColors.muted)),
+                      style: TextStyle(fontSize: 13, letterSpacing: 0.8, color: c.muted)),
                   const SizedBox(height: 8),
                   Text(s.title,
                       style: const TextStyle(
@@ -329,12 +330,12 @@ class _Featured extends StatelessWidget {
                           padding:
                               const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                           decoration: BoxDecoration(
-                              color: _tile, borderRadius: BorderRadius.circular(10)),
+                              color: c.brandSoft, borderRadius: BorderRadius.circular(10)),
                           child: Text(s.funding,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: FontWeight.w700,
-                                  color: AppColors.forest)),
+                                  color: c.brand)),
                         ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -342,7 +343,7 @@ class _Featured extends StatelessWidget {
                             textAlign: TextAlign.right,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                            style: TextStyle(fontSize: 13, color: c.muted)),
                       ),
                     ],
                   ),
@@ -363,12 +364,13 @@ class _DateRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return Material(
-      color: Colors.white,
+      color: c.surface,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: AppColors.border),
+        side: BorderSide(color: c.border),
       ),
       child: InkWell(
         onTap: onTap,
@@ -380,16 +382,16 @@ class _DateRow extends StatelessWidget {
                 width: 56,
                 height: 62,
                 decoration: BoxDecoration(
-                    color: _tile, borderRadius: BorderRadius.circular(14)),
+                    color: c.brandSoft, borderRadius: BorderRadius.circular(14)),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Text(item.monthLabel,
-                        style: const TextStyle(
-                            fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.forest)),
+                        style: TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w700, color: c.brand)),
                     Text(item.dayLabel,
-                        style: const TextStyle(
-                            fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.forest)),
+                        style: TextStyle(
+                            fontSize: 24, fontWeight: FontWeight.w700, color: c.brand)),
                   ],
                 ),
               ),
@@ -407,11 +409,11 @@ class _DateRow extends StatelessWidget {
                         '${item.country}${item.level.isEmpty ? '' : ' · ${item.level}'}${item.isSample ? ' · Sample' : ''}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                        style: TextStyle(fontSize: 13, color: c.muted)),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              Icon(Icons.chevron_right_rounded, color: c.muted),
             ],
           ),
         ),
@@ -425,21 +427,22 @@ class _EmptyNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: c.border),
       ),
-      child: const Row(
+      child: Row(
         children: [
-          Icon(Icons.school_outlined, color: AppColors.forest, size: 34),
-          SizedBox(width: 14),
+          Icon(Icons.school_outlined, color: c.brand, size: 34),
+          const SizedBox(width: 14),
           Expanded(
             child: Text(
               'No scholarships have been added yet. Please check back soon.',
-              style: TextStyle(fontSize: 15, height: 1.4, color: AppColors.muted),
+              style: TextStyle(fontSize: 15, height: 1.4, color: c.muted),
             ),
           ),
         ],
@@ -453,28 +456,30 @@ class _InfoBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: _tile,
+        color: c.brandSoft,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Row(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline_rounded, color: AppColors.forest, size: 22),
-          SizedBox(width: 12),
+          Icon(Icons.info_outline_rounded, color: c.brand, size: 22),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('A preview, not a promise',
                     style: TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.forest)),
-                SizedBox(height: 6),
+                        fontSize: 16, fontWeight: FontWeight.w700, color: c.brand)),
+                const SizedBox(height: 6),
                 Text(
                   'Some listings, funding and dates are demo data. Always confirm with the official provider.',
-                  style: TextStyle(fontSize: 15, height: 1.4, color: Color(0xFF2D4A3E)),
+                  style: TextStyle(
+                      fontSize: 15, height: 1.4, color: c.ink.withValues(alpha: 0.85)),
                 ),
               ],
             ),
@@ -492,12 +497,13 @@ class _ProfileNudge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: c.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: c.border),
       ),
       child: Row(
         children: [
@@ -509,14 +515,14 @@ class _ProfileNudge extends StatelessWidget {
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 4),
                 Text('$percent% done · better matches await',
-                    style: const TextStyle(fontSize: 13, color: AppColors.muted)),
+                    style: TextStyle(fontSize: 13, color: c.muted)),
                 const SizedBox(height: 10),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
                     value: percent / 100,
                     minHeight: 6,
-                    backgroundColor: AppColors.mint,
+                    backgroundColor: c.brandSoft,
                     valueColor: const AlwaysStoppedAnimation<Color>(AppColors.accent),
                   ),
                 ),
@@ -526,8 +532,8 @@ class _ProfileNudge extends StatelessWidget {
           const SizedBox(width: 8),
           TextButton(
             onPressed: onTap,
-            child: const Text('Finish',
-                style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.forest)),
+            child: Text('Finish',
+                style: TextStyle(fontWeight: FontWeight.w800, color: c.brand)),
           ),
         ],
       ),

@@ -38,6 +38,9 @@ dependencies:
   firebase_auth: ^6.7.0
   cloud_firestore: ^6.10.0
   url_launcher: ^6.3.3
+  shared_preferences: ^2.5.6
+  flutter_local_notifications: 19.5.0
+  timezone: ^0.10.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

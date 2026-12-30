@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -26,6 +27,28 @@ class AuthService {
 
   Future<void> resetPassword(String email) async {
     await _auth.sendPasswordResetEmail(email: email);
+  }
+   
+    /// Google sign-in (popup on web, system browser flow on Android).
+  Future<void> signInWithGoogle() async {
+    final provider = GoogleAuthProvider();
+    final cred = kIsWeb
+        ? await _auth.signInWithPopup(provider)
+        : await _auth.signInWithProvider(provider);
+
+    final user = cred.user!;
+    final ref = _db.collection('users').doc(user.uid);
+    final doc = await ref.get();
+
+    // First time with Google: create the profile document.
+    // An existing account (same uid) keeps its data untouched.
+    if (!doc.exists) {
+      await ref.set({
+        'name': user.displayName ?? '',
+        'email': user.email ?? '',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
   }
 
   Future<void> logout() => _auth.signOut();

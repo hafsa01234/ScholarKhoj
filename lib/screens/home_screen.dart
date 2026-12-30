@@ -6,10 +6,13 @@ import '../models/scholarship_item.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
 import '../widgets/form_widgets.dart';
+import '../widgets/theme_mode_selector.dart';
 import 'admin_screen.dart';
 import 'home_tab.dart';
 import 'saved_tab.dart';
 import 'search_tab.dart';
+import '../services/notification_service.dart';
+import '../widgets/reminder_sync.dart';
 
 // ------------------------------------------------------------------- helpers
 
@@ -79,7 +82,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-          content: Text(isSaved ? 'Removed from saved' : 'Saved'),
+          content: Text(isSaved ? 'Removed from saved' : 'Saved',
+              style: const TextStyle(color: Colors.white)),
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.forest,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -161,47 +165,34 @@ class _HomeScreenState extends State<HomeScreen> {
             ];
 
             return Scaffold(
-              body: SafeArea(child: IndexedStack(index: _tab, children: pages)),
-              bottomNavigationBar: NavigationBarTheme(
-                data: NavigationBarThemeData(
-                  backgroundColor: Colors.white,
-                  indicatorColor: AppColors.mint,
-                  elevation: 0,
-                  labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: s.contains(WidgetState.selected)
-                            ? AppColors.forest
-                            : AppColors.muted,
-                      )),
-                  iconTheme: WidgetStateProperty.resolveWith((s) => IconThemeData(
-                        color: s.contains(WidgetState.selected)
-                            ? AppColors.forest
-                            : AppColors.muted,
-                      )),
-                ),
-                child: NavigationBar(
-                  selectedIndex: _tab,
-                  onDestinationSelected: (i) => setState(() => _tab = i),
-                  destinations: const [
-                    NavigationDestination(
-                        icon: Icon(Icons.home_outlined),
-                        selectedIcon: Icon(Icons.home_rounded),
-                        label: 'Home'),
-                    NavigationDestination(
-                        icon: Icon(Icons.search_rounded),
-                        selectedIcon: Icon(Icons.search_rounded),
-                        label: 'Search'),
-                    NavigationDestination(
-                        icon: Icon(Icons.bookmark_border_rounded),
-                        selectedIcon: Icon(Icons.bookmark_rounded),
-                        label: 'Saved'),
-                    NavigationDestination(
-                        icon: Icon(Icons.person_outline_rounded),
-                        selectedIcon: Icon(Icons.person_rounded),
-                        label: 'Profile'),
-                  ],
-                ),
+              body: Stack(
+                children: [
+                  SafeArea(child: IndexedStack(index: _tab, children: pages)),
+                  ReminderSync(items: items, saved: saved),
+                ],
+              ),
+              // Colors come from the app theme (light and dark).
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: _tab,
+                onDestinationSelected: (i) => setState(() => _tab = i),
+                destinations: const [
+                  NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: Icon(Icons.home_rounded),
+                      label: 'Home'),
+                  NavigationDestination(
+                      icon: Icon(Icons.search_rounded),
+                      selectedIcon: Icon(Icons.search_rounded),
+                      label: 'Search'),
+                  NavigationDestination(
+                      icon: Icon(Icons.bookmark_border_rounded),
+                      selectedIcon: Icon(Icons.bookmark_rounded),
+                      label: 'Saved'),
+                  NavigationDestination(
+                      icon: Icon(Icons.person_outline_rounded),
+                      selectedIcon: Icon(Icons.person_rounded),
+                      label: 'Profile'),
+                ],
               ),
             );
           },
@@ -253,7 +244,7 @@ Future<void> _showEditProfile(
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: context.c.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -343,17 +334,18 @@ class _PrefTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     final empty = value.isEmpty;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: AppColors.field,
+        color: c.field,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
+          Text(label, style: TextStyle(fontSize: 11, color: c.muted)),
           const SizedBox(height: 4),
           Text(empty ? 'Not set' : value,
               maxLines: 1,
@@ -361,7 +353,7 @@ class _PrefTile extends StatelessWidget {
               style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
-                  color: empty ? AppColors.muted : AppColors.ink)),
+                  color: empty ? c.muted : c.ink)),
         ],
       ),
     );
@@ -377,6 +369,7 @@ class _MenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -387,8 +380,8 @@ class _MenuTile extends StatelessWidget {
               width: 40,
               height: 40,
               decoration: BoxDecoration(
-                  color: AppColors.mint, borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: AppColors.forest, size: 20),
+                  color: c.brandSoft, borderRadius: BorderRadius.circular(12)),
+              child: Icon(icon, color: c.brand, size: 20),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -398,12 +391,11 @@ class _MenuTile extends StatelessWidget {
                   Text(title,
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 2),
-                  Text(subtitle,
-                      style: const TextStyle(fontSize: 12, color: AppColors.muted)),
+                  Text(subtitle, style: TextStyle(fontSize: 12, color: c.muted)),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+            Icon(Icons.chevron_right_rounded, color: c.muted),
           ],
         ),
       ),
@@ -428,6 +420,10 @@ class _ProfileTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.c;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final danger = dark ? const Color(0xFFFF8A80) : const Color(0xFF9B2C2C);
+
     final prefs = prefsOf(data);
     String pref(String k) => ((prefs[k] as String?) ?? '').trim();
     final level = pref('studyLevel');
@@ -458,11 +454,11 @@ class _ProfileTab extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: c.surface,
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.border),
+                  border: Border.all(color: c.border),
                 ),
-                child: const Icon(Icons.settings_outlined, size: 21),
+                child: Icon(Icons.settings_outlined, size: 21, color: c.ink),
               ),
             ),
           ],
@@ -523,9 +519,9 @@ class _ProfileTab extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: c.surface,
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: c.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -533,7 +529,7 @@ class _ProfileTab extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -542,9 +538,9 @@ class _ProfileTab extends StatelessWidget {
                                 fontSize: 11,
                                 letterSpacing: 1,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.muted)),
-                        SizedBox(height: 4),
-                        Text('Scholarship preferences',
+                                color: c.muted)),
+                        const SizedBox(height: 4),
+                        const Text('Scholarship preferences',
                             style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
@@ -554,13 +550,13 @@ class _ProfileTab extends StatelessWidget {
                   ),
                   InkWell(
                     onTap: edit,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
                       child: Text('Edit',
                           style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.forest)),
+                              color: c.brand)),
                     ),
                   ),
                 ],
@@ -586,24 +582,45 @@ class _ProfileTab extends StatelessWidget {
         ),
         const SizedBox(height: 16),
 
+        // Light / Dark / Auto switch
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: c.surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: c.border),
+          ),
+          child: const ThemeModeSelector(),
+        ),
+        const SizedBox(height: 16),
+
         Material(
-          color: Colors.white,
+          color: c.surface,
           clipBehavior: Clip.antiAlias,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
-            side: const BorderSide(color: AppColors.border),
+            side: BorderSide(color: c.border),
           ),
           child: Column(
             children: [
               _MenuTile(Icons.person_outline_rounded, 'Personal information',
                   'Name, email and education',
                   onTap: edit),
-              const Divider(height: 1, color: AppColors.border),
+              Divider(height: 1, color: c.border),
               _MenuTile(Icons.notifications_none_rounded, 'Notifications',
                   'Deadline reminders and updates',
-                  onTap: () => showMessage(context, 'Notifications coming soon.')),
+                  onTap: () async {
+                    final ok = await NotificationService.instance.showTest();
+                    if (context.mounted) {
+                      showMessage(
+                          context,
+                          ok
+                              ? 'Reminders are on. A test notification was sent.'
+                              : 'Reminders work in the Android app. Check that notifications are allowed.');
+                    }
+                  }),
               if (isAdmin) ...[
-                const Divider(height: 1, color: AppColors.border),
+                Divider(height: 1, color: c.border),
                 _MenuTile(Icons.verified_user_outlined, 'Admin dashboard',
                     'Manage scholarships and deadlines',
                     onTap: () => Navigator.of(context).push(
@@ -615,7 +632,7 @@ class _ProfileTab extends StatelessWidget {
         const SizedBox(height: 16),
 
         Material(
-          color: const Color(0xFFFDEEEE),
+          color: dark ? const Color(0xFF2A1618) : const Color(0xFFFDEEEE),
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             borderRadius: BorderRadius.circular(16),
@@ -624,27 +641,26 @@ class _ProfileTab extends StatelessWidget {
               height: 54,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFF5D0D0)),
+                border: Border.all(
+                    color: dark ? const Color(0xFF4A2326) : const Color(0xFFF5D0D0)),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.logout_rounded, color: Color(0xFF9B2C2C), size: 20),
-                  SizedBox(width: 8),
+                  Icon(Icons.logout_rounded, color: danger, size: 20),
+                  const SizedBox(width: 8),
                   Text('Log out',
                       style: TextStyle(
-                          color: Color(0xFF9B2C2C),
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15)),
+                          color: danger, fontWeight: FontWeight.w800, fontSize: 15)),
                 ],
               ),
             ),
           ),
         ),
         const SizedBox(height: 14),
-        const Center(
+        Center(
           child: Text('ScholarKhoj v1.0 · Student project',
-              style: TextStyle(fontSize: 11, color: AppColors.muted)),
+              style: TextStyle(fontSize: 11, color: c.muted)),
         ),
       ],
     );
